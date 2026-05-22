@@ -1,0 +1,38 @@
+{
+  "name": "GeneratedMedia",
+  "type": "object",
+  "properties": {
+    "prompt": {
+      "type": "string",
+      "description": "The text prompt used to generate the media"
+    },
+    "media_type": {
+      "type": "string",
+      "enum": [
+        "image",
+        "video"
+      ],
+      "description": "Type of media generated"
+    },
+    "media_url": {
+      "type": "string",
+      "description": "URL of the generated media file"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "generating",
+        "completed",
+        "failed"
+      ],
+      "default": "generating"
+    },
+    "style": {
+      "type": "string",
+      "description": "Style/mood of the generation"
+    }
+  },
+  "required": [
+    "prompt"
+  ]
+}
