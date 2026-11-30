@@ -1,8 +1,8 @@
 import React from 'react';
-import { Sparkles, History, Plus } from 'lucide-react';
+import { Sparkles, History, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
-export default function Navbar({ showHistory, onToggleHistory }) {
+export default function Navbar({ showHistory, onToggleHistory, onClear, hasItems }) {
   return (
     <nav className="sticky top-0 z-40 border-b border-border/50 bg-background/80 backdrop-blur-xl">
       <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
@@ -11,7 +11,7 @@ export default function Navbar({ showHistory, onToggleHistory }) {
             <Sparkles className="w-5 h-5 text-primary" />
           </div>
           <span className="font-display text-xl font-bold tracking-tight">
-            Vision<span className="text-primary">Craft</span>
+            Visionary<span className="text-primary"> AI</span>
           </span>
         </div>
 
@@ -25,6 +25,17 @@ export default function Navbar({ showHistory, onToggleHistory }) {
             <History className="w-4 h-4 mr-1.5" />
             History
           </Button>
+          {hasItems && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => window.confirm('Delete all saved images from this browser?') && onClear()}
+              className="text-sm"
+            >
+              <Trash2 className="w-4 h-4 mr-1.5" />
+              Clear
+            </Button>
+          )}
         </div>
       </div>
     </nav>

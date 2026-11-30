@@ -1,89 +1,73 @@
-import React, { useState, useCallback } from 'react';
-import { base44 } from '@/api/base44Client';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import React, { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
 import Navbar from '../components/generator/Navbar';
 import HeroSection from '../components/generator/HeroSection';
 import PromptInput from '../components/generator/PromptInput';
 import MediaGallery from '../components/generator/MediaGallery';
+import { clearGenerations, deleteGeneration, listGenerations, saveGeneration } from '@/lib/history';
 
-const STYLE_ENHANCEMENTS = {
-  cinematic: 'cinematic lighting, dramatic shadows, film grain, 8K resolution, ultra detailed, professional photography',
-  portrait: 'professional portrait photography, shallow depth of field, studio lighting, sharp focus, high resolution',
-  editorial: 'high fashion editorial, Vogue magazine style, professional studio, dramatic pose, luxury aesthetic',
-  vibrant: 'vibrant saturated colors, dynamic composition, high contrast, lively atmosphere, professional photography',
-  natural: 'natural golden hour light, soft shadows, warm tones, authentic candid feel, high quality photography',
-  artistic: 'artistic painterly style, rich textures, dramatic composition, gallery quality, fine art photography',
-};
+const PREVIEW_COUNT = 12;
+
+async function requestImage({ prompt, style, representation }) {
+  const res = await fetch('/api/generate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ prompt, style, representation }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(body.error || `Request failed (${res.status})`), { finalPrompt: body.finalPrompt });
+  return body;
+}
 
 export default function Home() {
+  const [items, setItems] = useState([]);
   const [showHistory, setShowHistory] = useState(false);
-  const [localItems, setLocalItems] = useState([]);
-  const queryClient = useQueryClient();
+  const [pending, setPending] = useState(0);
+  const [config, setConfig] = useState(null);
 
-  const { data: savedItems = [] } = useQuery({
-    queryKey: ['generated-media'],
-    queryFn: () => base44.entities.GeneratedMedia.list('-created_date', 50),
-  });
-
-  const displayItems = [...localItems, ...savedItems.filter(s => !localItems.find(l => l.id === s.id))];
-
-  const generateMutation = useMutation({
-    mutationFn: async ({ prompt, style }) => {
-      // Create a placeholder record
-      const record = await base44.entities.GeneratedMedia.create({
-        prompt,
-        style,
-        media_type: 'image',
-        status: 'generating',
-      });
-
-      // Add to local state for immediate UI feedback
-      setLocalItems(prev => [{ ...record, status: 'generating' }, ...prev]);
-
-      // Enhance the prompt for higher quality and diversity
-      const styleBoost = STYLE_ENHANCEMENTS[style] || STYLE_ENHANCEMENTS.cinematic;
-      const enhancedPrompt = `${prompt}. ${styleBoost}. Photorealistic, high quality, detailed, beautiful composition. Representing real diverse people authentically and positively.`;
-
-      // Generate the image
-      const result = await base44.integrations.Core.GenerateImage({
-        prompt: enhancedPrompt,
-      });
-
-      // Update the record with the result
-      await base44.entities.GeneratedMedia.update(record.id, {
-        media_url: result.url,
-        status: 'completed',
-      });
-
-      return { ...record, media_url: result.url, status: 'completed' };
-    },
-    onSuccess: (data) => {
-      setLocalItems(prev => prev.map(item => item.id === data.id ? data : item));
-      queryClient.invalidateQueries({ queryKey: ['generated-media'] });
-      toast.success('Image generated successfully!');
-    },
-    onError: (error, variables) => {
-      setLocalItems(prev => prev.map(item =>
-        item.status === 'generating' ? { ...item, status: 'failed' } : item
-      ));
-      toast.error('Generation failed. Please try again.');
-    },
-  });
-
-  const handleGenerate = useCallback((prompt, style) => {
-    generateMutation.mutate({ prompt, style });
+  useEffect(() => {
+    listGenerations().then(setItems);
+    fetch('/api/config').then((r) => r.json()).then(setConfig).catch(() => setConfig(null));
   }, []);
 
-  const itemsToShow = showHistory ? displayItems : displayItems.filter(i => i.status !== 'completed' || localItems.find(l => l.id === i.id) || savedItems.indexOf(i) < 12);
+  const update = (id, patch) => setItems((prev) => prev.map((i) => (i.id === id ? { ...i, ...patch } : i)));
+
+  const handleGenerate = useCallback(async (prompt, style, representation) => {
+    const id = crypto.randomUUID();
+    const item = { id, prompt, style, representation, status: 'generating', createdAt: Date.now() };
+    setItems((prev) => [item, ...prev]);
+    setPending((n) => n + 1);
+    try {
+      const { image, finalPrompt, model } = await requestImage({ prompt, style, representation });
+      const done = { ...item, status: 'completed', media_url: image, finalPrompt, model };
+      update(id, done);
+      await saveGeneration(done);
+      toast.success('Image generated');
+    } catch (err) {
+      update(id, { status: 'failed', error: err.message, finalPrompt: err.finalPrompt });
+      toast.error(err.message);
+    } finally {
+      setPending((n) => n - 1);
+    }
+  }, []);
+
+  const handleDelete = useCallback(async (id) => {
+    setItems((prev) => prev.filter((i) => i.id !== id));
+    await deleteGeneration(id);
+  }, []);
+
+  const handleClear = useCallback(async () => {
+    setItems([]);
+    await clearGenerations();
+  }, []);
 
   return (
     <div className="min-h-screen bg-background">
-      <Navbar showHistory={showHistory} onToggleHistory={() => setShowHistory(!showHistory)} />
+      <Navbar showHistory={showHistory} onToggleHistory={() => setShowHistory((s) => !s)} onClear={handleClear} hasItems={items.length > 0} />
       <HeroSection />
-      <PromptInput onGenerate={handleGenerate} isGenerating={generateMutation.isPending} />
-      <MediaGallery items={showHistory ? displayItems : displayItems.slice(0, 12)} />
+      <PromptInput onGenerate={handleGenerate} isGenerating={pending > 0} provider={config} />
+      <MediaGallery items={showHistory ? items : items.slice(0, PREVIEW_COUNT)} onDelete={handleDelete} />
     </div>
   );
 }

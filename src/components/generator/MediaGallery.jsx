@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { ImageIcon } from 'lucide-react';
 import MediaCard from './MediaCard';
 
-export default function MediaGallery({ items }) {
+export default function MediaGallery({ items, onDelete }) {
   if (!items || items.length === 0) {
     return (
       <section className="max-w-6xl mx-auto px-4 py-12">
@@ -37,7 +37,7 @@ export default function MediaGallery({ items }) {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
         {items.map((item, index) => (
-          <MediaCard key={item.id || index} item={item} index={index} />
+          <MediaCard key={item.id || index} item={item} index={index} onDelete={onDelete} />
         ))}
       </div>
     </section>

@@ -1,39 +1,62 @@
-**Welcome to your Base44 project** 
+# Visionary AI: text-to-image with prompt transparency
 
-**About**
+![tests](https://github.com/Jaellynda/visionary-ai/actions/workflows/ci.yml/badge.svg)
 
-View and Edit  your app on [Base44.com](http://Base44.com) 
+A text-to-image web app built around one question: **how do we get image models to depict people of colour accurately and with dignity, and how do we make that intervention visible instead of hidden?**
 
-This project contains everything you need to run your app locally.
+Image generators are known to reproduce narrow beauty standards, light darker skin poorly, and fall back on stereotypes. This app adds optional **representation guidance** to prompts, and every image shows the **exact prompt sent to the model**, so the user can see, turn off, and judge what the app added.
 
-**Edit the code in your local development environment**
+## Features
 
-Any change pushed to the repo will also be reflected in the Base44 Builder.
+- **Prompt transparency:** each image has an "Exact prompt sent to the model" panel. Nothing is added silently.
+- **Representation guidance (toggle):** asks for accurate skin tones, hair textures, and features, plus good lighting on darker skin. It's on by default and can be turned off per generation.
+- **Style presets:** cinematic, portrait, editorial, vibrant, natural light, painterly.
+- **Private history:** generations are stored only in the browser (IndexedDB). There are no accounts and no remote database, and you can delete images one at a time or all at once.
+- **Pluggable models:** any Hugging Face text-to-image model (default `FLUX.1-schnell`), or a **demo mode** that needs no API key.
+- **Server-side key handling:** the API token stays on the server, with input validation and per-IP rate limiting.
 
-**Prerequisites:** 
-
-1. Clone the repository using the project's Git URL 
-2. Navigate to the project directory
-3. Install dependencies: `npm install`
-4. Create an `.env.local` file and set the right environment variables
+## Architecture
 
 ```
-VITE_BASE44_APP_ID=your_app_id
-VITE_BASE44_APP_BASE_URL=your_backend_url
-
-e.g.
-VITE_BASE44_APP_ID=cbef744a8545c389ef439ea6
-VITE_BASE44_APP_BASE_URL=https://my-to-do-list-81bfaad7.base44.app
+React (Vite + Tailwind)                     Node server (no framework)
+┌──────────────────────────┐  POST /api/generate  ┌───────────────────────────┐
+│ PromptInput  ─ style,    │ ───────────────────► │ prompt.js  builds final   │
+│   representation toggle  │                      │   prompt (single source)  │
+│ MediaGallery ─ shows     │ ◄─────────────────── │ providers.js → Hugging    │
+│   image + final prompt   │  {image, finalPrompt,│   Face Inference / mock   │
+│ history.js  ─ IndexedDB  │   model}             │ rate limit, size limits   │
+└──────────────────────────┘                      └───────────────────────────┘
 ```
 
-Run the app: `npm run dev`
+The whole backend is about 150 lines using only Node built-ins (`http`, `fetch`), and the prompt logic lives in one file that can be audited.
 
-**Publish your changes**
+## Run it
 
-Open [Base44.com](http://Base44.com) and click on Publish.
+Requires Node 22+.
 
-**Docs & Support**
+```bash
+npm install
+cp .env.example .env        # add HF_TOKEN for real images, or leave empty for demo mode
+npm run dev                 # web on http://localhost:5173, API on :8787
+```
 
-Documentation: [https://docs.base44.com/Integrations/Using-GitHub](https://docs.base44.com/Integrations/Using-GitHub)
+Production: `npm run build && npm start` serves the built app and API from one process.
 
-Support: [https://app.base44.com/support](https://app.base44.com/support)
+```bash
+npm test      # prompt-builder + API tests (node:test)
+npm run lint
+```
+
+## Why this matters
+
+Most text-to-image tools rewrite prompts behind the scenes. That can quietly change results and leaves users unable to tell what the model actually received. Showing the final prompt treats prompt engineering as a design decision people can see and question, which also makes it something that can be studied.
+
+## Limitations and next steps
+
+- Prompt guidance only nudges a model. It can't fix biases in the training data, and results vary by model.
+- **Evaluation:** the next step is a small study that generates the same prompts with guidance on and off, then has people rate representation quality. That would show whether the guidance helps and whether it introduces new stereotypes.
+- Add model cards and safety filtering for deployment beyond a personal demo.
+
+## Tech stack
+
+React 18 · Vite · Tailwind CSS · Radix UI · Framer Motion · Node.js · Hugging Face Inference API

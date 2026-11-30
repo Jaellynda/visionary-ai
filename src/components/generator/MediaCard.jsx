@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Download, Loader2, Maximize2, X } from 'lucide-react';
+import { Download, Loader2, Maximize2, Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
-export default function MediaCard({ item, index }) {
+export default function MediaCard({ item, index, onDelete }) {
   const [expanded, setExpanded] = useState(false);
   const [downloading, setDownloading] = useState(false);
 
@@ -19,7 +19,8 @@ export default function MediaCard({ item, index }) {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `visioncraft-${item.id || Date.now()}.png`;
+      const ext = (blob.type.split('/')[1] || 'png').replace('svg+xml', 'svg');
+      a.download = `visionary-${item.id || Date.now()}.${ext}`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -36,7 +37,7 @@ export default function MediaCard({ item, index }) {
       <motion.div
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
-        transition={{ delay: index * 0.1, duration: 0.5 }}
+        transition={{ delay: Math.min(index, 6) * 0.08, duration: 0.5 }}
         className="group relative rounded-xl overflow-hidden border border-border bg-card"
       >
         {/* Image area */}
@@ -58,7 +59,7 @@ export default function MediaCard({ item, index }) {
               <div className="w-12 h-12 rounded-full bg-destructive/10 flex items-center justify-center">
                 <X className="w-6 h-6 text-destructive" />
               </div>
-              <p className="text-sm text-muted-foreground text-center">Generation failed. Try again with a different prompt.</p>
+              <p className="text-sm text-muted-foreground text-center">{item.error || 'Generation failed. Try again with a different prompt.'}</p>
             </div>
           )}
 
@@ -93,10 +94,22 @@ export default function MediaCard({ item, index }) {
                   size="sm"
                   variant="secondary"
                   onClick={() => setExpanded(true)}
+                  aria-label="Expand"
                   className="rounded-lg bg-white/10 hover:bg-white/20 text-white border-0"
                 >
                   <Maximize2 className="w-4 h-4" />
                 </Button>
+                {onDelete && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => onDelete(item.id)}
+                    aria-label="Delete"
+                    className="rounded-lg bg-white/10 hover:bg-white/20 text-white border-0"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </Button>
+                )}
               </div>
             </div>
           )}
@@ -105,10 +118,19 @@ export default function MediaCard({ item, index }) {
         {/* Info */}
         <div className="p-4">
           <p className="text-sm text-foreground/80 line-clamp-2 leading-relaxed">{item.prompt}</p>
-          {item.style && (
-            <span className="inline-block mt-2 text-xs px-2.5 py-1 rounded-full bg-primary/10 text-primary font-medium">
-              {item.style}
-            </span>
+          <div className="flex flex-wrap gap-2 mt-2">
+            {item.style && (
+              <span className="text-xs px-2.5 py-1 rounded-full bg-primary/10 text-primary font-medium">{item.style}</span>
+            )}
+            {item.model && (
+              <span className="text-xs px-2.5 py-1 rounded-full bg-secondary text-muted-foreground">{item.model.split('/').pop()}</span>
+            )}
+          </div>
+          {item.finalPrompt && (
+            <details className="mt-2 text-xs text-muted-foreground">
+              <summary className="cursor-pointer hover:text-foreground">Exact prompt sent to the model</summary>
+              <p className="mt-1 leading-relaxed">{item.finalPrompt}</p>
+            </details>
           )}
         </div>
       </motion.div>

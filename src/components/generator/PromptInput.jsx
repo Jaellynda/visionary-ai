@@ -23,13 +23,14 @@ const PROMPT_SUGGESTIONS = [
   "An elegant couple at a high-fashion event, dramatic lighting",
 ];
 
-export default function PromptInput({ onGenerate, isGenerating }) {
+export default function PromptInput({ onGenerate, isGenerating, provider }) {
   const [prompt, setPrompt] = useState('');
   const [style, setStyle] = useState('cinematic');
+  const [representation, setRepresentation] = useState(true);
 
   const handleSubmit = () => {
     if (!prompt.trim()) return;
-    onGenerate(prompt.trim(), style);
+    onGenerate(prompt.trim(), style, representation);
   };
 
   const handleSuggestion = (suggestion) => {
@@ -79,7 +80,7 @@ export default function PromptInput({ onGenerate, isGenerating }) {
 
             <Button
               onClick={handleSubmit}
-              disabled={!prompt.trim() || isGenerating}
+              disabled={!prompt.trim()}
               className="w-full sm:w-auto bg-primary text-primary-foreground hover:bg-primary/90 px-8 py-6 text-base font-semibold rounded-xl transition-all duration-300 hover:shadow-lg hover:shadow-primary/20"
             >
               {isGenerating ? (
@@ -95,6 +96,26 @@ export default function PromptInput({ onGenerate, isGenerating }) {
               )}
             </Button>
           </div>
+
+          <label className="flex items-start gap-3 text-sm text-muted-foreground cursor-pointer">
+            <input
+              type="checkbox"
+              checked={representation}
+              onChange={(e) => setRepresentation(e.target.checked)}
+              className="mt-1 accent-[hsl(var(--primary))]"
+            />
+            <span>
+              <span className="text-foreground font-medium">Representation guidance</span>: asks the model for accurate
+              skin tones, hair textures and features, and good lighting on darker skin. You can see the exact prompt on
+              each image.
+            </span>
+          </label>
+
+          {provider?.provider === 'mock' && (
+            <p className="text-xs text-primary/80">
+              Demo mode: no HF_TOKEN set on the server, so placeholder images are returned.
+            </p>
+          )}
 
           {/* Prompt Suggestions */}
           <div>
